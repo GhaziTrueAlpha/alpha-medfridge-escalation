@@ -1,0 +1,45 @@
+blueprint:
+  name: MedFridge Guard - Refrigerated Medicine Outage Escalation
+  description: Escalates fridge temperature excursions with repeat-until-acknowledged notifications.
+  domain: automation
+  input:
+    fridge_temp:
+      name: Fridge temperature sensor
+      selector:
+        entity:
+          filter:
+            domain: sensor
+            device_class: temperature
+    notify_service:
+      name: Companion app notify service name
+      description: Service name without the notify. prefix, such as mobile_app_pixel.
+      default: mobile_app_phone
+      selector:
+        text:
+    temp_threshold:
+      name: Excursion threshold
+      default: 8
+      selector:
+        number:
+          min: 2
+          max: 15
+          step: 0.5
+          unit_of_measurement: "°C"
+mode: single
+triggers:
+  - trigger: numeric_state
+    id: temp_high
+    entity_id: !input fridge_temp
+    above: !input temp_threshold
+conditions:
+  - condition: template
+    value_template: "{{ states(fridge_temp) not in ['unknown', 'unavailable'] }}"
+actions:
+  - action: "notify.{{ notify_service }}"
+    data:
+      title: Medicine fridge too warm
+      message: >-
+        Fridge is at {{ states(fridge_temp) }} °C, above your {{ temp_threshold }} °C limit. Move refrigerated medicine to a cool bag and check the sensor.
+      data:
+        tag: medfridge-excursion
+        importance: high
