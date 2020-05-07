@@ -1,6 +1,6 @@
 blueprint:
   name: MedFridge Guard - Refrigerated Medicine Outage Escalation
-  description: Escalates fridge temperature excursions with repeat-until-acknowledged notifications.
+  description: Escalates fridge temperature excursions and power loss with repeat-until-acknowledged notifications.
   domain: automation
   input:
     fridge_temp:
@@ -10,6 +10,14 @@ blueprint:
           filter:
             domain: sensor
             device_class: temperature
+    power_sensor:
+      name: Optional fridge power binary sensor(s)
+      default: []
+      selector:
+        entity:
+          filter:
+            domain: binary_sensor
+          multiple: true
     notify_service:
       name: Companion app notify service name
       description: Service name without the notify. prefix, such as mobile_app_pixel.
@@ -25,21 +33,47 @@ blueprint:
           max: 15
           step: 0.5
           unit_of_measurement: "°C"
+    grace_seconds:
+      name: Trigger grace period
+      default: 180
+      selector:
+        number:
+          min: 0
+          max: 900
+          step: 10
+          unit_of_measurement: seconds
 mode: single
 triggers:
   - trigger: numeric_state
     id: temp_high
     entity_id: !input fridge_temp
     above: !input temp_threshold
+    for:
+      seconds: !input grace_seconds
+  - trigger: template
+    id: power_lost
+    value_template: >-
+      {% set lost = namespace(active=false) %}
+      {% for entity in power_sensor %}
+        {% if is_state(entity, 'off') or is_state(entity, 'unavailable') %}
+          {% set lost.active = true %}
+        {% endif %}
+      {% endfor %}
+      {{ lost.active }}
+    for:
+      seconds: !input grace_seconds
 conditions:
   - condition: template
-    value_template: "{{ states(fridge_temp) not in ['unknown', 'unavailable'] }}"
+    value_template: >-
+      {{ trigger.id == 'power_lost' or states(fridge_temp) not in ['unknown', 'unavailable'] }}
 actions:
+  - variables:
+      reason: "{{ 'power loss' if trigger.id == 'power_lost' else 'temperature excursion' }}"
   - action: "notify.{{ notify_service }}"
     data:
-      title: Medicine fridge too warm
+      title: "{{ 'Fridge power lost' if reason == 'power loss' else 'Medicine fridge too warm' }}"
       message: >-
-        Fridge is at {{ states(fridge_temp) }} °C, above your {{ temp_threshold }} °C limit. Move refrigerated medicine to a cool bag and check the sensor.
+        {% if reason == 'power loss' %}Power sensor reports the fridge is off or unavailable.{% else %}Fridge is at {{ states(fridge_temp) }} °C, above your {{ temp_threshold }} °C limit.{% endif %} Move refrigerated medicine to a cool bag and check the sensor.
       data:
         tag: medfridge-excursion
         importance: high
