@@ -1,0 +1,15 @@
+# MedFridge Guard: Refrigerated Medicine Outage Escalation
+
+> Households storing insulin or other refrigerated medicine need to know immediately when a fridge loses power or drifts warm, yet a single muted push notification is easy to miss. MedFridge Guard pairs temperature and power-loss triggers with actionable notifications that re-alert until someone acknowledges, then logs a recovery or exhaustion summary.
+
+**Stack:** Home Automation - Home Assistant
+
+**Status:** v0.3.0 development checkpoint (2020-05-15)
+
+## Recent checkpoints
+- v0.1.0 (2019-11-28): Add MedFridge Guard blueprint header, threshold input, and first temperature alert
+- v0.2.0 (2020-05-07): Add grace-period gating, optional fridge power-loss template trigger, and unavailable guard
+- v0.3.0 (2020-05-15): capture Add actionable notification buttons, snooze delay, backup relay input, and escalation loop...
+
+## Next milestone
+- v0.4.0: Add actionable notification buttons, snooze delay, backup relay input, and escalation loop
