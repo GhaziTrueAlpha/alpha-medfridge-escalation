@@ -24,6 +24,13 @@ blueprint:
       default: mobile_app_phone
       selector:
         text:
+    backup_switch:
+      name: Optional cooler or backup relay switch
+      default: []
+      selector:
+        entity:
+          filter:
+            domain: switch
     temp_threshold:
       name: Excursion threshold
       default: 8
@@ -42,6 +49,24 @@ blueprint:
           max: 900
           step: 10
           unit_of_measurement: seconds
+    repeat_minutes:
+      name: Re-alert interval
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 60
+          step: 1
+          unit_of_measurement: minutes
+    snooze_minutes:
+      name: Snooze delay
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 60
+          step: 1
+          unit_of_measurement: minutes
 mode: single
 triggers:
   - trigger: numeric_state
@@ -69,11 +94,67 @@ conditions:
 actions:
   - variables:
       reason: "{{ 'power loss' if trigger.id == 'power_lost' else 'temperature excursion' }}"
-  - action: "notify.{{ notify_service }}"
-    data:
-      title: "{{ 'Fridge power lost' if reason == 'power loss' else 'Medicine fridge too warm' }}"
-      message: >-
-        {% if reason == 'power loss' %}Power sensor reports the fridge is off or unavailable.{% else %}Fridge is at {{ states(fridge_temp) }} °C, above your {{ temp_threshold }} °C limit.{% endif %} Move refrigerated medicine to a cool bag and check the sensor.
-      data:
-        tag: medfridge-excursion
-        importance: high
+      alerts_sent: 0
+      ack_action: pending
+  - repeat:
+      sequence:
+        - variables:
+            alerts_sent: "{{ (alerts_sent | int(0)) + 1 }}"
+            now_temp: "{{ states(fridge_temp) | float(0) }}"
+        - action: "notify.{{ notify_service }}"
+          data:
+            title: "{{ 'Fridge power lost' if reason == 'power loss' else 'Medicine fridge too warm' }}"
+            message: >-
+              {% if reason == 'power loss' %}Power sensor reports the fridge is off or unavailable.{% else %}Fridge is at {{ '%.1f' | format(now_temp | float(0)) }} °C, above your {{ temp_threshold }} °C limit.{% endif %} Alert {{ alerts_sent }}. Tap Acknowledge to silence or Snooze {{ snooze_minutes }} min.
+            data:
+              tag: medfridge-excursion
+              channel: medfridge_alerts
+              ttl: 0
+              priority: high
+              importance: high
+              actions:
+                - action: MEDFRIDGE_ACK
+                  title: Acknowledge
+                - action: MEDFRIDGE_SNOOZE
+                  title: Snooze {{ snooze_minutes }} min
+                - action: MEDFRIDGE_SAFE
+                  title: Medicine moved
+        - wait_for_trigger:
+            - trigger: event
+              id: ack
+              event_type: mobile_app_notification_action
+              event_data:
+                action: MEDFRIDGE_ACK
+            - trigger: event
+              id: safe
+              event_type: mobile_app_notification_action
+              event_data:
+                action: MEDFRIDGE_SAFE
+            - trigger: event
+              id: snooze
+              event_type: mobile_app_notification_action
+              event_data:
+                action: MEDFRIDGE_SNOOZE
+            - trigger: numeric_state
+              id: recovered
+              entity_id: !input fridge_temp
+              below: !input temp_threshold
+          timeout:
+            minutes: !input repeat_minutes
+          continue_on_timeout: true
+        - variables:
+            ack_action: "{{ wait.trigger.id if wait.trigger is not none else 'timeout' }}"
+        - if:
+            - condition: template
+              value_template: "{{ ack_action == 'snooze' }}"
+          then:
+            - action: "notify.{{ notify_service }}"
+              data:
+                message: clear_notification
+                data:
+                  tag: medfridge-excursion
+            - delay:
+                minutes: !input snooze_minutes
+      until:
+        - condition: template
+          value_template: "{{ ack_action in ['ack', 'safe'] }}"
