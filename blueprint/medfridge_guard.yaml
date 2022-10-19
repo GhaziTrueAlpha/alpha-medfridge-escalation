@@ -40,6 +40,15 @@ blueprint:
           max: 15
           step: 0.5
           unit_of_measurement: "°C"
+    recovery_hysteresis:
+      name: Recovery hysteresis
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 4
+          step: 0.5
+          unit_of_measurement: "°C"
     grace_seconds:
       name: Trigger grace period
       default: 180
@@ -101,6 +110,40 @@ actions:
         - variables:
             alerts_sent: "{{ (alerts_sent | int(0)) + 1 }}"
             now_temp: "{{ states(fridge_temp) | float(0) }}"
+        - if:
+            - condition: template
+              value_template: >-
+                {{ reason == 'temperature excursion' and now_temp <= (temp_threshold | float(0)) - (recovery_hysteresis | float(0)) }}
+          then:
+            - action: "notify.{{ notify_service }}"
+              data:
+                title: Medicine fridge recovered
+                message: >-
+                  Temperature is back to {{ '%.1f' | format(now_temp | float(0)) }} °C. Check medicine guidance if the excursion was long.
+                data:
+                  tag: medfridge-excursion
+                  channel: medfridge_alerts
+                  importance: high
+            - if:
+                - condition: template
+                  value_template: "{{ (backup_switch | default([])) | length > 0 }}"
+              then:
+                - action: switch.turn_off
+                  target:
+                    entity_id: !input backup_switch
+            - action: logbook.log
+              data:
+                name: MedFridge Guard
+                message: Excursion resolved; 1 or more alerts were sent.
+                entity_id: !input fridge_temp
+            - stop: Fridge recovered within hysteresis band
+        - if:
+            - condition: template
+              value_template: "{{ alerts_sent == 1 and (backup_switch | default([])) | length > 0 }}"
+          then:
+            - action: switch.turn_on
+              target:
+                entity_id: !input backup_switch
         - action: "notify.{{ notify_service }}"
           data:
             title: "{{ 'Fridge power lost' if reason == 'power loss' else 'Medicine fridge too warm' }}"
@@ -158,3 +201,23 @@ actions:
       until:
         - condition: template
           value_template: "{{ ack_action in ['ack', 'safe'] }}"
+  - action: "notify.{{ notify_service }}"
+    data:
+      title: MedFridge alert acknowledged
+      message: >-
+        {{ 'Medicine moved' if ack_action == 'safe' else 'Acknowledged' }} after {{ alerts_sent }} alert(s).
+      data:
+        tag: medfridge-excursion
+        channel: medfridge_alerts
+        importance: high
+  - if:
+      - condition: template
+        value_template: "{{ (backup_switch | default([])) | length > 0 }}"
+    then:
+      - action: switch.turn_off
+        target:
+          entity_id: !input backup_switch
+  - action: logbook.log
+    data:
+      name: MedFridge Guard
+      message: Alert {{ ack_action }} after {{ alerts_sent }} alert(s).
