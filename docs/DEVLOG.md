@@ -3,3 +3,6 @@
 ## v0.3.0 — 2020-05-15
 - capture Add actionable notification buttons, snooze delay, backup relay input, and escalation loop...
 
+## v0.6.0 — 2022-10-22
+- outline Add offline excursion state-machine simulator for MedFridge alert timing implementation notes in...
+
