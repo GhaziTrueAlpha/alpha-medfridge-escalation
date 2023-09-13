@@ -4,15 +4,15 @@
 
 **Stack:** Home Automation - Home Assistant
 
-**Status:** v0.7.0 development checkpoint (2022-11-07)
+**Status:** v0.9.0 development checkpoint (2023-09-13)
 
 ## Recent checkpoints
-- v0.2.0 (2020-05-07): Add grace-period gating, optional fridge power-loss template trigger, and unavailable guard
-- v0.3.0 (2020-05-15): capture Add actionable notification buttons, snooze delay, backup relay input, and escalation loop...
 - v0.4.0 (2020-11-12): Add actionable notification buttons, snooze delay, backup relay input, and escalation loop
 - v0.5.0 (2022-10-19): Add recovery hysteresis branch, logbook audit trail, and backup relay cleanup
 - v0.6.0 (2022-10-22): outline Add offline excursion state-machine simulator for MedFridge alert timing implementation notes in...
 - v0.7.0 (2022-11-07): refine Add offline excursion state-machine simulator for MedFridge alert timing implementation notes in DEVLOG
+- v0.8.0 (2023-09-04): Add offline excursion state-machine simulator for MedFridge alert timing
+- v0.9.0 (2023-09-13): prepare Add simulator scenarios for acknowledgement, snooze, recovery, and alert exhaustion implementation...
 
 ## Next milestone
-- v0.8.0: Add offline excursion state-machine simulator for MedFridge alert timing
+- v0.10.0: Add simulator scenarios for acknowledgement, snooze, recovery, and alert exhaustion

@@ -9,3 +9,6 @@
 ## v0.7.0 — 2022-11-07
 - refine Add offline excursion state-machine simulator for MedFridge alert timing implementation notes in DEVLOG
 
+## v0.9.0 — 2023-09-13
+- prepare Add simulator scenarios for acknowledgement, snooze, recovery, and alert exhaustion implementation...
+
