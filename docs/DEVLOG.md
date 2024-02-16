@@ -12,3 +12,6 @@
 ## v0.9.0 — 2023-09-13
 - prepare Add simulator scenarios for acknowledgement, snooze, recovery, and alert exhaustion implementation...
 
+## v0.11.0 — 2024-02-16
+- capture Add static blueprint validator for inputs, templates, and notification contract implementation...
+
