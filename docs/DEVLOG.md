@@ -15,3 +15,6 @@
 ## v0.11.0 — 2024-02-16
 - capture Add static blueprint validator for inputs, templates, and notification contract implementation...
 
+## v0.12.0 — 2024-02-29
+- outline medfridge_guard.yaml design notes ahead of v0.13.0
+
