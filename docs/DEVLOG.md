@@ -18,3 +18,6 @@
 ## v0.12.0 — 2024-02-29
 - outline medfridge_guard.yaml design notes ahead of v0.13.0
 
+## v0.14.0 — 2025-05-31
+- outline Add explicit failure summary variables and fix until-condition evaluation after wait timeouts...
+
