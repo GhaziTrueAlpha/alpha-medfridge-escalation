@@ -21,3 +21,6 @@
 ## v0.14.0 — 2025-05-31
 - outline Add explicit failure summary variables and fix until-condition evaluation after wait timeouts...
 
+## v0.15.0 — 2025-06-07
+- capture Add explicit failure summary variables and fix until-condition evaluation after wait timeouts...
+
