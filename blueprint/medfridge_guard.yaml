@@ -76,7 +76,16 @@ blueprint:
           max: 60
           step: 1
           unit_of_measurement: minutes
+    max_alerts:
+      name: Maximum notifications per excursion
+      default: 12
+      selector:
+        number:
+          min: 1
+          max: 60
+          step: 1
 mode: single
+max_exceeded: silent
 triggers:
   - trigger: numeric_state
     id: temp_high
@@ -102,6 +111,8 @@ conditions:
       {{ trigger.id == 'power_lost' or states(fridge_temp) not in ['unknown', 'unavailable'] }}
 actions:
   - variables:
+      started_at: "{{ now() }}"
+      peak_c: "{{ states(fridge_temp) | float(0) }}"
       reason: "{{ 'power loss' if trigger.id == 'power_lost' else 'temperature excursion' }}"
       alerts_sent: 0
       ack_action: pending
@@ -110,6 +121,8 @@ actions:
         - variables:
             alerts_sent: "{{ (alerts_sent | int(0)) + 1 }}"
             now_temp: "{{ states(fridge_temp) | float(0) }}"
+            peak_c: "{{ [peak_c | float(0), now_temp | float(0)] | max }}"
+            elapsed_min: "{{ ((as_timestamp(now()) - as_timestamp(started_at)) / 60) | round(1) }}"
         - if:
             - condition: template
               value_template: >-
@@ -119,9 +132,10 @@ actions:
               data:
                 title: Medicine fridge recovered
                 message: >-
-                  Temperature is back to {{ '%.1f' | format(now_temp | float(0)) }} °C. Check medicine guidance if the excursion was long.
+                  Temperature is back to {{ '%.1f' | format(now_temp | float(0)) }} °C after {{ elapsed_min }} min; peak was {{ '%.1f' | format(peak_c | float(0)) }} °C. Check medicine guidance if the excursion was long.
                 data:
                   tag: medfridge-excursion
+                  group: medfridge
                   channel: medfridge_alerts
                   importance: high
             - if:
@@ -134,7 +148,8 @@ actions:
             - action: logbook.log
               data:
                 name: MedFridge Guard
-                message: Excursion resolved; 1 or more alerts were sent.
+                message: >-
+                  Excursion resolved after {{ elapsed_min }} min (peak {{ '%.1f' | format(peak_c | float(0)) }} °C, {{ alerts_sent }} alert(s)).
                 entity_id: !input fridge_temp
             - stop: Fridge recovered within hysteresis band
         - if:
@@ -148,13 +163,15 @@ actions:
           data:
             title: "{{ 'Fridge power lost' if reason == 'power loss' else 'Medicine fridge too warm' }}"
             message: >-
-              {% if reason == 'power loss' %}Power sensor reports the fridge is off or unavailable.{% else %}Fridge is at {{ '%.1f' | format(now_temp | float(0)) }} °C, above your {{ temp_threshold }} °C limit.{% endif %} Alert {{ alerts_sent }}. Tap Acknowledge to silence or Snooze {{ snooze_minutes }} min.
+              {% if reason == 'power loss' %}Power sensor reports the fridge is off or unavailable.{% else %}Fridge is at {{ '%.1f' | format(now_temp | float(0)) }} °C, above your {{ temp_threshold }} °C limit.{% endif %} Peak {{ '%.1f' | format(peak_c | float(0)) }} °C, alert {{ alerts_sent }} of {{ max_alerts }}. Tap Acknowledge to silence.
             data:
               tag: medfridge-excursion
+              group: medfridge
               channel: medfridge_alerts
               ttl: 0
               priority: high
               importance: high
+              visibility: public
               actions:
                 - action: MEDFRIDGE_ACK
                   title: Acknowledge
@@ -198,16 +215,30 @@ actions:
                   tag: medfridge-excursion
             - delay:
                 minutes: !input snooze_minutes
+        - if:
+            - condition: template
+              value_template: "{{ ack_action not in ['ack', 'safe'] and alerts_sent >= (max_alerts | int(1)) }}"
+          then:
+            - action: logbook.log
+              data:
+                name: MedFridge Guard
+                message: >-
+                  Escalation exhausted after {{ alerts_sent }} alerts (peak {{ '%.1f' | format(peak_c | float(0)) }} °C); backup relay left on for inspection.
+                entity_id: !input fridge_temp
+            - stop: Reached max_alerts without acknowledgement
       until:
         - condition: template
           value_template: "{{ ack_action in ['ack', 'safe'] }}"
+  - variables:
+      elapsed_min: "{{ ((as_timestamp(now()) - as_timestamp(started_at)) / 60) | round(1) }}"
   - action: "notify.{{ notify_service }}"
     data:
       title: MedFridge alert acknowledged
       message: >-
-        {{ 'Medicine moved' if ack_action == 'safe' else 'Acknowledged' }} after {{ alerts_sent }} alert(s).
+        {{ 'Medicine moved' if ack_action == 'safe' else 'Acknowledged' }} after {{ elapsed_min }} min and {{ alerts_sent }} alert(s); peak {{ '%.1f' | format(peak_c | float(0)) }} °C.
       data:
         tag: medfridge-excursion
+        group: medfridge
         channel: medfridge_alerts
         importance: high
   - if:
@@ -220,4 +251,5 @@ actions:
   - action: logbook.log
     data:
       name: MedFridge Guard
-      message: Alert {{ ack_action }} after {{ alerts_sent }} alert(s).
+      message: >-
+        Alert {{ ack_action }} after {{ elapsed_min }} min, peak {{ '%.1f' | format(peak_c | float(0)) }} °C, {{ alerts_sent }} alert(s).
