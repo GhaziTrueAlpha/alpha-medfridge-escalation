@@ -24,3 +24,6 @@
 ## v0.15.0 — 2025-06-07
 - capture Add explicit failure summary variables and fix until-condition evaluation after wait timeouts...
 
+## v0.17.0 — 2026-02-28
+- summarize Harden simulator input coercion for null, empty, numeric-string, and out-of-range options...
+
