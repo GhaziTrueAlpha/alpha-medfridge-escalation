@@ -2,15 +2,23 @@
 
 const DEFAULTS = { thresholdC: 8, hysteresisC: 1, repeatMinutes: 5, snoozeMinutes: 10, maxAlerts: 12, horizonMinutes: 120 };
 
-function clampInt(value, min, max, fallback) {
+function toNumber(value) {
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
   const n = Number(value);
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+  return Number.isFinite(n) ? n : null;
+}
+
+function clampInt(value, min, max, fallback) {
+  const n = toNumber(value);
+  return n === null ? fallback : Math.min(max, Math.max(min, Math.round(n)));
 }
 
 function runExcursion(rawConfig, script) {
-  const cfg = Object.assign({}, DEFAULTS, rawConfig || {});
-  const threshold = Number.isFinite(Number(cfg.thresholdC)) ? Number(cfg.thresholdC) : DEFAULTS.thresholdC;
-  const hysteresis = Number.isFinite(Number(cfg.hysteresisC)) ? Math.max(0, Number(cfg.hysteresisC)) : DEFAULTS.hysteresisC;
+  const cfg = Object.assign({}, DEFAULTS, rawConfig && typeof rawConfig === 'object' ? rawConfig : {});
+  const thresholdRaw = toNumber(cfg.thresholdC);
+  const hysteresisRaw = toNumber(cfg.hysteresisC);
+  const threshold = thresholdRaw === null ? DEFAULTS.thresholdC : thresholdRaw;
+  const hysteresis = hysteresisRaw === null ? DEFAULTS.hysteresisC : Math.max(0, hysteresisRaw);
   const repeatMin = clampInt(cfg.repeatMinutes, 1, 60, DEFAULTS.repeatMinutes);
   const snoozeMin = clampInt(cfg.snoozeMinutes, 1, 60, DEFAULTS.snoozeMinutes);
   const maxAlerts = clampInt(cfg.maxAlerts, 1, 60, DEFAULTS.maxAlerts);
@@ -20,7 +28,8 @@ function runExcursion(rawConfig, script) {
     .filter((e) => e && Number.isFinite(e.atMinute))
     .slice()
     .sort((a, b) => a.atMinute - b.atMinute);
-  let temp = Number.isFinite(Number(cfg.startTempC)) ? Number(cfg.startTempC) : threshold + 1;
+  const startTemp = toNumber(cfg.startTempC);
+  let temp = startTemp === null ? threshold + 1 : startTemp;
   let peak = temp;
   let alerts = 0;
   let nextAlertAt = 0;
@@ -35,8 +44,9 @@ function runExcursion(rawConfig, script) {
   for (let minute = 0; minute <= horizon; minute += 1) {
     for (const ev of events) {
       if (ev.atMinute !== minute) continue;
-      if (Number.isFinite(Number(ev.temp))) {
-        temp = Number(ev.temp);
+      const reading = toNumber(ev.temp);
+      if (reading !== null) {
+        temp = reading;
         peak = Math.max(peak, temp);
       }
       if (ev.action === 'ack' || ev.action === 'safe') {
@@ -80,4 +90,4 @@ function runExcursion(rawConfig, script) {
   return finish();
 }
 
-module.exports = { runExcursion: runExcursion, clampInt: clampInt, DEFAULTS: DEFAULTS };
+module.exports = { runExcursion: runExcursion, clampInt: clampInt, toNumber: toNumber, DEFAULTS: DEFAULTS };
