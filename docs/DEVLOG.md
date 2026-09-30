@@ -27,3 +27,6 @@
 ## v0.17.0 — 2026-02-28
 - summarize Harden simulator input coercion for null, empty, numeric-string, and out-of-range options...
 
+## v0.19.0 — 2026-09-30
+- summarize Expand simulator tests for fuzzy sensor values, clamped options, and snooze races implementation...
+
