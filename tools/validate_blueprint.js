@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const root = path.join(__dirname, '..');
 const file = path.join(root, 'blueprint', 'medfridge_guard.yaml');
 const errors = [];
@@ -27,8 +28,19 @@ if ((text.match(/\{%/g) || []).length !== (text.match(/%\}/g) || []).length) fai
 for (const action of ['MEDFRIDGE_ACK', 'MEDFRIDGE_SNOOZE', 'MEDFRIDGE_SAFE']) {
   if (!text.includes('action: ' + action)) fail('missing notification action ' + action);
 }
+for (const id of ['ack', 'safe', 'snooze', 'recovered']) {
+  if (!new RegExp('^\\s+id: ' + id + '$', 'm').test(text)) fail('missing wait trigger id ' + id);
+}
+if (!/^mode: single$/m.test(text)) fail('mode: single is required');
+if (!/^max_exceeded: silent$/m.test(text)) fail('max_exceeded: silent is required');
+for (const service of ['notify.', 'switch.turn_on', 'switch.turn_off', 'logbook.log']) {
+  if (!text.includes(service)) fail('missing service call ' + service);
+}
+if (!text.includes('channel: medfridge_alerts')) fail('missing alert channel');
+const sim = spawnSync(process.execPath, [path.join(root, 'tests', 'run_sim.js')], { encoding: 'utf8' });
+if (sim.status !== 0) fail('simulator tests failed: ' + (sim.stderr || sim.stdout));
 if (errors.length) {
   console.error('MedFridge validation failed:\n- ' + errors.join('\n- '));
   process.exit(1);
 }
-console.log('MedFridge blueprint OK: ' + declared.size + ' declared inputs, template delimiters balanced.');
+console.log('MedFridge blueprint OK: ' + declared.size + ' inputs, 4 wait ids, 3 notification actions; simulator green.');
