@@ -1,6 +1,6 @@
 blueprint:
   name: MedFridge Guard - Refrigerated Medicine Outage Escalation
-  description: Escalates fridge temperature excursions and power loss with repeat-until-acknowledged notifications.
+  description: Escalates fridge temperature excursions and power loss with repeat-until-acknowledged actionable notifications, peak tracking, and audit logs.
   domain: automation
   input:
     fridge_temp:
@@ -149,7 +149,7 @@ actions:
               data:
                 name: MedFridge Guard
                 message: >-
-                  Excursion resolved after {{ elapsed_min }} min (peak {{ '%.1f' | format(peak_c | float(0)) }} °C, {{ alerts_sent }} alert(s)).
+                  {{ reason }} resolved after {{ elapsed_min }} min (peak {{ '%.1f' | format(peak_c | float(0)) }} °C, {{ alerts_sent }} alert(s)).
                 entity_id: !input fridge_temp
             - stop: Fridge recovered within hysteresis band
         - if:
@@ -223,7 +223,7 @@ actions:
               data:
                 name: MedFridge Guard
                 message: >-
-                  Escalation exhausted after {{ alerts_sent }} alerts (peak {{ '%.1f' | format(peak_c | float(0)) }} °C); backup relay left on for inspection.
+                  {{ reason }} escalation exhausted after {{ alerts_sent }} alerts (peak {{ '%.1f' | format(peak_c | float(0)) }} °C); backup relay left on for inspection.
                 entity_id: !input fridge_temp
             - stop: Reached max_alerts without acknowledgement
       until:
